@@ -11,7 +11,7 @@ async function fixture(saved) {
   const base=await webcrypto.subtle.importKey('raw',new TextEncoder().encode('test-only'), 'PBKDF2',false,['deriveBits']);
   const raw=new Uint8Array(await webcrypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:310000},base,256));
   const key=await webcrypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt']);
-  const data=await webcrypto.subtle.encrypt({name:'AES-GCM',iv},key,gzipSync('<h1>Fixture synthétique</h1>'));
+  const data=await webcrypto.subtle.encrypt({name:'AES-GCM',iv},key,gzipSync('<html><head></head><body><h1>Fixture synthétique</h1></body></html>'));
   const b64=x=>Buffer.from(x).toString('base64');
   let script=page.match(/<script>([\s\S]*?)<\/script>/)[1];
   for(const [name,value] of [['SALT',b64(salt)],['IV',b64(iv)],['DATA',b64(data)]])script=script.replace(new RegExp(name+' = "[^"]*"'),name+' = '+JSON.stringify(value));
@@ -29,6 +29,9 @@ test('mémorisation désactivée par défaut dans le formulaire',()=>{
 });
 test('connexion valide sans mémorisation : aucun stockage de clé',async()=>{
   const f=await fixture();await f.submit();assert.match(f.written(),/Fixture synthétique/);assert.equal(f.storage.size,0);
+  assert.match(f.written(),/Content-Security-Policy/);
+  assert.match(f.written(),/script-src 'self' 'unsafe-inline'/);
+  assert.ok(!f.written().includes('unsafe-eval'));
 });
 test('clé mémorisée seulement après validation, avec expiration à 8 heures',async()=>{
   const f=await fixture();f.elements.r.checked=true;const before=Date.now();await f.submit();
